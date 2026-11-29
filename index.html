@@ -960,7 +960,7 @@
 
       <div class="panel">
         <h3>Pelajaran &amp; Komponen <span class="count" id="cntPelajaran"></span></h3>
-        <p class="lead">Materi & komponen penilaian. Tiap pelajaran bisa untuk "Semua kelas" atau khusus satu kelas. BTQ/Kitab dinilai angka; Keterampilan/Kegiatan/Kepribadian dinilai huruf (A/B/C).</p>
+        <p class="lead">Materi & komponen penilaian. Kelas tiap pelajaran otomatis mengikuti jadwal ngaji; pelajaran yang belum dijadwalkan memakai pilihan "Semua kelas" atau kelas tertentu. BTQ/Kitab dinilai angka; Keterampilan/Kegiatan/Kepribadian dinilai huruf (A/B/C).</p>
         <div class="addrow">
           <input id="inPelajaran" placeholder="Nama" style="flex:1 1 100%;" />
           <select id="inPelKelas" style="flex:1 1 120px;"></select>
@@ -1338,7 +1338,31 @@ const sortedPelajaranAll = () => state.pelajaran.slice().sort((a,b)=>{
 const academicPelajaran = () => sortedPelajaranAll().filter(p=>pelTipe(p)==='angka');
 // pelajaran berlaku untuk kelas: '' / '*' = semua kelas, selain itu khusus kelas tsb
 const pelKelas = p => p.kelas || '';
-const pelajaranForKelas = kelas => sortedPelajaranAll().filter(p=>{ const k=pelKelas(p); return !k || k==='*' || k===kelas; });
+// pilihan manual di Kelola ('' / '*' = semua kelas)
+const pelManualForKelas = (p,kelas) => { const k=pelKelas(p); return !k || k==='*' || k===kelas; };
+// kelas yang menjadwalkan tiap pelajaran (diambil dari jadwal ngaji)
+function jadwalKelasPel(){
+  const m = new Map();
+  for(const e of state.jadwal){
+    if(!e.pelajaranId || !state.kelas.includes(e.kelas)) continue;
+    if(!m.has(e.pelajaranId)) m.set(e.pelajaranId, new Set());
+    m.get(e.pelajaranId).add(e.kelas);
+  }
+  return m;
+}
+// daftar kelas sebuah pelajaran: kalau ada di jadwal -> kelas di jadwal (+ kelas pilihan manual);
+// kalau belum dijadwalkan -> pilihan manual; null = semua kelas
+function pelKelasList(p, jm){
+  jm = jm || jadwalKelasPel();
+  const man = pelKelas(p), sched = jm.get(p.id);
+  let set = null;
+  if(sched && sched.size){ set = new Set(sched); if(man && man!=='*') set.add(man); }
+  else if(man && man!=='*') set = new Set([man]);
+  if(!set) return null;
+  const list = state.kelas.filter(k=>set.has(k));
+  return list.length >= state.kelas.length ? null : list;
+}
+const pelajaranForKelas = kelas => { const jm=jadwalKelasPel(); return sortedPelajaranAll().filter(p=>{ const l=pelKelasList(p,jm); return !l || l.includes(kelas); }); };
 const academicPelajaranFor = kelas => pelajaranForKelas(kelas).filter(p=>pelTipe(p)==='angka');
 // kelompokkan daftar pelajaran per kategori (urut kategori)
 function groupByKategori(list){
@@ -1781,7 +1805,7 @@ function openEditor(hari, slotId){
 }
 function renderPelList(){
   const f = norm(pelFilter);
-  const items = academicPelajaranFor(curKelas).filter(p=>!f || norm(p.nama).includes(f));
+  const items = sortedPelajaranAll().filter(p=>pelTipe(p)==='angka' && (pelManualForKelas(p,curKelas) || p.id===pickPel)).filter(p=>!f || norm(p.nama).includes(f));
   $('#mPelajaran').innerHTML = items.length ? items.map(p=>
     '<button class="pick-item'+(p.id===pickPel?' on':'')+'" data-pel="'+p.id+'">'
     + '<span class="nm">'+p.nama+'</span><span class="pcat">'+pelKategori(p)+'</span>'+(p.id===pickPel?'<span class="tick">\u2713</span>':'')+'</button>').join('')
@@ -2266,9 +2290,11 @@ function renderKelola(){
   const fpkVal = fpk ? (fpk.value || '__all') : '__all';
   if(fpk){ fpk.innerHTML = '<option value="__all">Semua kelas (semua pelajaran)</option>' + state.kelas.map(k=>'<option value="'+escAttr(k)+'"'+(k===fpkVal?' selected':'')+'>'+k+'</option>').join(''); }
   const pf = norm($('#searchPelajaran') ? $('#searchPelajaran').value : '');
+  const jmK = jadwalKelasPel();
+  const klLabel = p => { const l=pelKelasList(p,jmK); return l ? l.join(', ') : ''; };
   let plAll = sortedPelajaranAll();
-  if(fpkVal && fpkVal!=='__all') plAll = plAll.filter(p=>{ const k=pelKelas(p); return !k || k===fpkVal; });
-  if(pf) plAll = plAll.filter(p=>!pf || norm(p.nama).includes(pf) || norm(pelKategori(p)).includes(pf) || norm(pelKelas(p)).includes(pf));
+  if(fpkVal && fpkVal!=='__all') plAll = plAll.filter(p=>{ const l=pelKelasList(p,jmK); return !l || l.includes(fpkVal); });
+  if(pf) plAll = plAll.filter(p=>!pf || norm(p.nama).includes(pf) || norm(pelKategori(p)).includes(pf) || norm(klLabel(p)).includes(pf));
   $('#cntPelajaran').textContent = state.pelajaran.length ? '('+plAll.length+'/'+state.pelajaran.length+')' : '';
   if(!state.pelajaran.length){ $('#listPelajaran').innerHTML='<span style="font-size:12.5px;color:var(--muted)">Belum ada.</span>'; }
   else if(!plAll.length){ $('#listPelajaran').innerHTML='<span style="font-size:12.5px;color:var(--muted)">Tidak ada yang cocok.</span>'; }
@@ -2278,7 +2304,7 @@ function renderKelola(){
       const tipe = pelTipe(g.items[0])==='huruf' ? 'huruf' : 'angka';
       html += '<div class="kat-head">'+g.kat+' <span class="kat-tipe">'+tipe+'</span></div>'
         + '<div class="md-list" style="margin:0 0 10px;">'
-        + g.items.map(p=>{ const kl=pelKelas(p); const tag = kl ? '<span class="pkelas">'+kl+'</span>' : ''; const etag = p.ekskul ? '<span class="pkelas" style="color:#B45309;background:#FBEFD9;">Ekskul</span>' : '';
+        + g.items.map(p=>{ const kl=klLabel(p); const tag = kl ? '<span class="pkelas">'+kl+'</span>' : ''; const etag = p.ekskul ? '<span class="pkelas" style="color:#B45309;background:#FBEFD9;">Ekskul</span>' : '';
             return '<span class="md-chip"><button class="chip-name" data-edit-p="'+p.id+'">'+p.nama+'</button>'+tag+etag+'<button class="chip-del" data-del-p="'+p.id+'" title="Hapus">\u00d7</button></span>'; }).join('')
         + '</div>';
     }
@@ -3310,6 +3336,7 @@ function openEdit(type, id){
     $('#eFields').innerHTML = '<span class="lbl">Nama</span><div class="field"><input id="eNama" value="'+escAttr(p.nama)+'" /></div>'
       + '<span class="lbl">Berlaku untuk</span><div class="field"><select id="eKelasPel"><option value="">Semua kelas</option>'
       + state.kelas.map(k=>'<option'+(k===pelKelas(p)?' selected':'')+'>'+k+'</option>').join('') + '</select></div>'
+      + (function(){ const sc=jadwalKelasPel().get(p.id); return sc && sc.size ? '<p style="font-size:12px;color:var(--muted);margin:-2px 2px 8px;">Sudah dijadwalkan di: <b>'+state.kelas.filter(k=>sc.has(k)).join(', ')+'</b>. Kelas pelajaran ini otomatis mengikuti jadwal; pilihan di atas hanya menambah kelas lain.</p>' : ''; })()
       + '<span class="lbl">Kategori</span><div class="field"><select id="eKategori">'
       + kats.map(k=>'<option'+(k===pelKategori(p)?' selected':'')+'>'+k+'</option>').join('') + '</select></div>'
       + '<label style="display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13px;cursor:pointer;"><input type="checkbox" id="eEkskul"'+(p.ekskul?' checked':'')+' style="width:18px;height:18px;"> Ekskul \u2014 hanya tampil di rapor jika santri mengikuti (ada nilai)</label>'
