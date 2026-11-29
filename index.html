@@ -1362,7 +1362,13 @@ function pelKelasList(p, jm){
   const list = state.kelas.filter(k=>set.has(k));
   return list.length >= state.kelas.length ? null : list;
 }
-const pelajaranForKelas = kelas => { const jm=jadwalKelasPel(); return sortedPelajaranAll().filter(p=>{ const l=pelKelasList(p,jm); return !l || l.includes(kelas); }); };
+// pelajaran yang seluruh jadwalnya diampu ustadz bertanda "tidak masuk rapor"
+function pelTanpaRapor(p){
+  const es = state.jadwal.filter(e=>e.pelajaranId===p.id);
+  if(!es.length) return false;
+  return es.every(e=>{ const u=state.ustadz.find(x=>x.id===e.ustadzId); return !!(u && u.tanpaRapor); });
+}
+const pelajaranForKelas = kelas => { const jm=jadwalKelasPel(); return sortedPelajaranAll().filter(p=>{ if(pelTanpaRapor(p)) return false; const l=pelKelasList(p,jm); return !l || l.includes(kelas); }); };
 const academicPelajaranFor = kelas => pelajaranForKelas(kelas).filter(p=>pelTipe(p)==='angka');
 // kelompokkan daftar pelajaran per kategori (urut kategori)
 function groupByKategori(list){
@@ -2304,7 +2310,7 @@ function renderKelola(){
       const tipe = pelTipe(g.items[0])==='huruf' ? 'huruf' : 'angka';
       html += '<div class="kat-head">'+g.kat+' <span class="kat-tipe">'+tipe+'</span></div>'
         + '<div class="md-list" style="margin:0 0 10px;">'
-        + g.items.map(p=>{ const kl=klLabel(p); const tag = kl ? '<span class="pkelas">'+kl+'</span>' : ''; const etag = p.ekskul ? '<span class="pkelas" style="color:#B45309;background:#FBEFD9;">Ekskul</span>' : '';
+        + g.items.map(p=>{ const kl=klLabel(p); const tag = kl ? '<span class="pkelas">'+kl+'</span>' : ''; const etag = (p.ekskul ? '<span class="pkelas" style="color:#B45309;background:#FBEFD9;">Ekskul</span>' : '') + (pelTanpaRapor(p) ? '<span class="pkelas" style="color:#64748B;background:#EEF1F4;">Tidak di rapor</span>' : '');
             return '<span class="md-chip"><button class="chip-name" data-edit-p="'+p.id+'">'+p.nama+'</button>'+tag+etag+'<button class="chip-del" data-del-p="'+p.id+'" title="Hapus">\u00d7</button></span>'; }).join('')
         + '</div>';
     }
@@ -3328,7 +3334,8 @@ function openEdit(type, id){
       '<span class="lbl">Nama</span><div class="field"><input id="eNama" value="'+escAttr(u.nama)+'" /></div>'
       + '<span class="lbl">Warna</span><div class="swatches" id="eSwatches">'
       + PALETTE.map((c,i)=>'<button class="swatch'+(i===eColor?' on':'')+'" data-c="'+i+'" style="background:'+c.bg+'"><span style="background:'+c.ink+'"></span></button>').join('')
-      + '</div>';
+      + '</div>'
+      + '<label style="display:flex;align-items:center;gap:8px;margin:12px 2px 0;font-size:13px;cursor:pointer;"><input type="checkbox" id="eTanpaRapor"'+(u.tanpaRapor?' checked':'')+' style="width:18px;height:18px;"> Pelajaran yang diampu <b>tidak masuk rapor</b> (dan tidak perlu dinilai)</label>';
   } else if(type==='pelajaran'){
     const p = pelById(id); if(!p) return;
     const kats = Array.from(new Set([...KATEGORI_ORDER, pelKategori(p)]));
@@ -3372,7 +3379,7 @@ function saveEdit(){
   const nama = ($('#eNama') ? $('#eNama').value : '').trim();
   if(!nama){ toast('Nama tidak boleh kosong.'); return; }
   if(editTarget.type==='ustadz'){
-    const u = ustById(editTarget.id); if(u){ u.nama=nama; u.c=eColor; }
+    const u = ustById(editTarget.id); if(u){ u.nama=nama; u.c=eColor; const tr=$('#eTanpaRapor'); if(tr){ if(tr.checked) u.tanpaRapor=true; else delete u.tanpaRapor; } }
   } else if(editTarget.type==='kelas'){
     if(!renameKelas(editTarget.id, nama)) return;
   } else if(editTarget.type==='pelajaran'){
