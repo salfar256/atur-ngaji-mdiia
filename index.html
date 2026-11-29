@@ -960,14 +960,14 @@
 
       <div class="panel">
         <h3>Pelajaran &amp; Komponen <span class="count" id="cntPelajaran"></span></h3>
-        <p class="lead">Materi & komponen penilaian. Kelas tiap pelajaran otomatis mengikuti jadwal ngaji; pelajaran yang belum dijadwalkan memakai pilihan "Semua kelas" atau kelas tertentu. BTQ/Kitab dinilai angka; Keterampilan/Kegiatan/Kepribadian dinilai huruf (A/B/C).</p>
+        <p class="lead">Materi & komponen penilaian. Kelas tiap pelajaran otomatis mengikuti jadwal ngaji; pelajaran yang belum dijadwalkan memakai pilihan "Semua kelas" atau kelas tertentu. BTQ/Kitab dinilai angka; Keterampilan/Kegiatan/Kepribadian/Ekskul dinilai huruf (A/B/C).</p>
         <div class="addrow">
           <input id="inPelajaran" placeholder="Nama" style="flex:1 1 100%;" />
           <select id="inPelKelas" style="flex:1 1 120px;"></select>
           <select id="inPelKategori" style="flex:1 1 120px;"></select>
           <button class="add" id="addPelajaran">+</button>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);margin:-4px 2px 10px;cursor:pointer;"><input type="checkbox" id="inPelEkskul" style="width:17px;height:17px;"> Tandai sebagai <b>Ekskul</b> — hanya tampil di rapor santri yang mengikuti</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);margin:-4px 2px 10px;cursor:pointer;"><input type="checkbox" id="inPelEkskul" style="width:17px;height:17px;"> <b>Hanya yang ikut</b> (mis. ekskul sunnah) — tampil di rapor hanya bagi santri yang diberi nilai</label>
         <input class="search" id="searchPelajaran" placeholder="Cari pelajaran / kategori…" autocomplete="off" />
         <select id="filterPelKelas" style="width:100%;padding:11px 13px;border:1px solid var(--line-strong);border-radius:11px;background:var(--surface);color:var(--text);font-weight:600;margin-bottom:8px;"></select>
         <div class="scrolllist" id="listPelajaran"></div>
@@ -1315,8 +1315,8 @@ const sortedUstadz = () => state.ustadz.slice().sort(byNama);
 const sortedPelajaran = () => state.pelajaran.slice().sort(byNama);
 
 // ---- Kategori & tipe penilaian ----
-const KATEGORI_ORDER = ['BTQ','Kitab','Keterampilan','Kegiatan Harian','Kepribadian'];
-const SIKAP_KATEGORI = ['Keterampilan','Kegiatan Harian','Kepribadian'];
+const KATEGORI_ORDER = ['BTQ','Kitab','Keterampilan','Kegiatan Harian','Kepribadian','Ekskul'];
+const SIKAP_KATEGORI = ['Keterampilan','Kegiatan Harian','Kepribadian','Ekskul'];
 const HURUF = [['A','Amat Baik'],['B','Baik'],['C','Cukup'],['D','Kurang']];
 const kategoriTipe = kat => SIKAP_KATEGORI.includes(kat) ? 'huruf' : 'angka';
 const pelTipe = p => p.tipe || 'angka';
@@ -1326,7 +1326,8 @@ const KAT_COLOR = {
   'Kitab':{bg:'#0F6E5A',ink:'#FFFFFF',tint:'#E7F3F0'},
   'Keterampilan':{bg:'#B45309',ink:'#FFFFFF',tint:'#FBEFE0'},
   'Kegiatan Harian':{bg:'#6D28D9',ink:'#FFFFFF',tint:'#F0EAFB'},
-  'Kepribadian':{bg:'#9D174D',ink:'#FFFFFF',tint:'#FBE7F0'}
+  'Kepribadian':{bg:'#9D174D',ink:'#FFFFFF',tint:'#FBE7F0'},
+  'Ekskul':{bg:'#1D4ED8',ink:'#FFFFFF',tint:'#E8EEFC'}
 };
 const katColor = kat => KAT_COLOR[kat] || {bg:'#475569',ink:'#FFFFFF',tint:'#EEF1F4'};
 const katIndex = kat => { const i = KATEGORI_ORDER.indexOf(kat); return i<0 ? KATEGORI_ORDER.length : i; };
@@ -2310,7 +2311,7 @@ function renderKelola(){
       const tipe = pelTipe(g.items[0])==='huruf' ? 'huruf' : 'angka';
       html += '<div class="kat-head">'+g.kat+' <span class="kat-tipe">'+tipe+'</span></div>'
         + '<div class="md-list" style="margin:0 0 10px;">'
-        + g.items.map(p=>{ const kl=klLabel(p); const tag = kl ? '<span class="pkelas">'+kl+'</span>' : ''; const etag = (p.ekskul ? '<span class="pkelas" style="color:#B45309;background:#FBEFD9;">Ekskul</span>' : '') + (pelTanpaRapor(p) ? '<span class="pkelas" style="color:#64748B;background:#EEF1F4;">Tidak di rapor</span>' : '');
+        + g.items.map(p=>{ const kl=klLabel(p); const tag = kl ? '<span class="pkelas">'+kl+'</span>' : ''; const etag = (p.ekskul ? '<span class="pkelas" style="color:#B45309;background:#FBEFD9;">Hanya yang ikut</span>' : '') + (pelTanpaRapor(p) ? '<span class="pkelas" style="color:#64748B;background:#EEF1F4;">Tidak di rapor</span>' : '');
             return '<span class="md-chip"><button class="chip-name" data-edit-p="'+p.id+'">'+p.nama+'</button>'+tag+etag+'<button class="chip-del" data-del-p="'+p.id+'" title="Hapus">\u00d7</button></span>'; }).join('')
         + '</div>';
     }
@@ -3217,6 +3218,7 @@ function openRapor(sid){
     const huruf = pelTipe(items[0])==='huruf';
     // ekskul: hanya tampil bila santri mengikuti (ada nilai)
     items = items.filter(p=> !p.ekskul || getNilai(s.id,p.id)!=='' );
+    if(!items.length) continue;
     const rowsH = items.map(p=>{
       const v = getNilai(s.id,p.id);
       const pr = huruf ? letterPredikat(v) : predikat(v);
@@ -3346,8 +3348,8 @@ function openEdit(type, id){
       + (function(){ const sc=jadwalKelasPel().get(p.id); return sc && sc.size ? '<p style="font-size:12px;color:var(--muted);margin:-2px 2px 8px;">Sudah dijadwalkan di: <b>'+state.kelas.filter(k=>sc.has(k)).join(', ')+'</b>. Kelas pelajaran ini otomatis mengikuti jadwal; pilihan di atas hanya menambah kelas lain.</p>' : ''; })()
       + '<span class="lbl">Kategori</span><div class="field"><select id="eKategori">'
       + kats.map(k=>'<option'+(k===pelKategori(p)?' selected':'')+'>'+k+'</option>').join('') + '</select></div>'
-      + '<label style="display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13px;cursor:pointer;"><input type="checkbox" id="eEkskul"'+(p.ekskul?' checked':'')+' style="width:18px;height:18px;"> Ekskul \u2014 hanya tampil di rapor jika santri mengikuti (ada nilai)</label>'
-      + '<p style="font-size:12px;color:var(--muted);margin:8px 2px 0;">BTQ &amp; Kitab dinilai angka 0\u2013100. Keterampilan, Kegiatan Harian, Kepribadian dinilai huruf A/B/C.</p>';
+      + '<label style="display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13px;cursor:pointer;"><input type="checkbox" id="eEkskul"'+(p.ekskul?' checked':'')+' style="width:18px;height:18px;"> <b>Hanya yang ikut</b> (mis. ekskul sunnah) \u2014 tampil di rapor hanya bagi santri yang diberi nilai</label>'
+      + '<p style="font-size:12px;color:var(--muted);margin:8px 2px 0;">BTQ &amp; Kitab dinilai angka 0\u2013100. Keterampilan, Kegiatan Harian, Kepribadian, Ekskul dinilai huruf A/B/C.</p>';
   } else if(type==='sesi'){
     const s = slotById(id); if(!s) return;
     $('#eTitle').textContent = 'Ubah jam / sesi';
@@ -3781,7 +3783,7 @@ function buildNilaiTemplate(){
     ['2. JANGAN ubah kolom "Nama Santri" \u2014 dipakai untuk mencocokkan data.'],
     ['3. Kolom "Kelas Ngaji" hanya keterangan; pencocokan tetap mengikuti nama sheet.'],
     ['4. Kolom BTQ & Kitab diisi angka 0\u2013100.'],
-    ['5. Kolom Keterampilan, Kegiatan Harian, Kepribadian diisi huruf A/B/C/D.'],
+    ['5. Kolom Keterampilan, Kegiatan Harian, Kepribadian, Ekskul diisi huruf A/B/C/D.'],
     ['   A=Amat Baik, B=Baik, C=Cukup, D=Kurang.'],
     ['6. Level BTQ: mis. Iqra 3, Juz \u2019Amma, Al-Qur\u2019an.'],
     ['7. Sakit/Izin/Alpa diisi angka (jumlah hari). Catatan Pengasuh berisi catatan singkat (sudah ada default, boleh diubah).'],
