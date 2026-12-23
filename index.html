@@ -968,6 +968,7 @@
           <button class="add" id="addPelajaran">+</button>
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);margin:-4px 2px 10px;cursor:pointer;"><input type="checkbox" id="inPelEkskul" style="width:17px;height:17px;"> <b>Hanya yang ikut</b> (mis. ekskul sunnah) — tampil di rapor hanya bagi santri yang diberi nilai</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);margin:-4px 2px 10px;cursor:pointer;"><input type="checkbox" id="inPelReguler" style="width:17px;height:17px;"> <b>Tipe Reguler</b> — tampil di rapor, tetapi tidak dihitung dalam Jumlah, Rata-rata &amp; Peringkat</label>
         <input class="search" id="searchPelajaran" placeholder="Cari pelajaran / kategori…" autocomplete="off" />
         <select id="filterPelKelas" style="width:100%;padding:11px 13px;border:1px solid var(--line-strong);border-radius:11px;background:var(--surface);color:var(--text);font-weight:600;margin-bottom:8px;"></select>
         <div class="scrolllist" id="listPelajaran"></div>
@@ -1645,7 +1646,7 @@ function predikat(n){
 // rekap per kelas: jumlah, rata-rata, peringkat (rank kompetisi by rata-rata)
 function santriRekap(kelas){
   const list = santriInKelas(kelas);
-  const academic = academicPelajaranFor(kelas);
+  const academic = academicPelajaranFor(kelas).filter(p=>!p.reguler); // tipe Reguler: tampil di rapor, tidak dihitung
   const rows = list.map(s=>{
     const scores = academic.map(p=>getNilai(s.id,p.id)).filter(v=>v!=='' && !isNaN(v)).map(Number);
     const jum = scores.reduce((a,b)=>a+b,0);
@@ -2311,7 +2312,7 @@ function renderKelola(){
       const tipe = pelTipe(g.items[0])==='huruf' ? 'huruf' : 'angka';
       html += '<div class="kat-head">'+g.kat+' <span class="kat-tipe">'+tipe+'</span></div>'
         + '<div class="md-list" style="margin:0 0 10px;">'
-        + g.items.map(p=>{ const kl=klLabel(p); const tag = kl ? '<span class="pkelas">'+kl+'</span>' : ''; const etag = (p.ekskul ? '<span class="pkelas" style="color:#B45309;background:#FBEFD9;">Hanya yang ikut</span>' : '') + (pelTanpaRapor(p) ? '<span class="pkelas" style="color:#64748B;background:#EEF1F4;">Tidak di rapor</span>' : '');
+        + g.items.map(p=>{ const kl=klLabel(p); const tag = kl ? '<span class="pkelas">'+kl+'</span>' : ''; const etag = (p.ekskul ? '<span class="pkelas" style="color:#B45309;background:#FBEFD9;">Hanya yang ikut</span>' : '') + (p.reguler ? '<span class="pkelas" style="color:#1D4ED8;background:#E0E9FB;" title="Tidak dihitung dalam ranking">Reguler</span>' : '') + (pelTanpaRapor(p) ? '<span class="pkelas" style="color:#64748B;background:#EEF1F4;">Tidak di rapor</span>' : '');
             return '<span class="md-chip"><button class="chip-name" data-edit-p="'+p.id+'">'+p.nama+'</button>'+tag+etag+'<button class="chip-del" data-del-p="'+p.id+'" title="Hapus">\u00d7</button></span>'; }).join('')
         + '</div>';
     }
@@ -3349,6 +3350,7 @@ function openEdit(type, id){
       + '<span class="lbl">Kategori</span><div class="field"><select id="eKategori">'
       + kats.map(k=>'<option'+(k===pelKategori(p)?' selected':'')+'>'+k+'</option>').join('') + '</select></div>'
       + '<label style="display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13px;cursor:pointer;"><input type="checkbox" id="eEkskul"'+(p.ekskul?' checked':'')+' style="width:18px;height:18px;"> <b>Hanya yang ikut</b> (mis. ekskul sunnah) \u2014 tampil di rapor hanya bagi santri yang diberi nilai</label>'
+      + '<label style="display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13px;cursor:pointer;"><input type="checkbox" id="eReguler"'+(p.reguler?' checked':'')+' style="width:18px;height:18px;"> <b>Tipe Reguler</b> \u2014 tampil di rapor, tetapi tidak dihitung dalam Jumlah, Rata-rata &amp; Peringkat</label>'
       + '<p style="font-size:12px;color:var(--muted);margin:8px 2px 0;">BTQ &amp; Kitab dinilai angka 0\u2013100. Keterampilan, Kegiatan Harian, Kepribadian, Ekskul dinilai huruf A/B/C.</p>';
   } else if(type==='sesi'){
     const s = slotById(id); if(!s) return;
@@ -3385,7 +3387,7 @@ function saveEdit(){
   } else if(editTarget.type==='kelas'){
     if(!renameKelas(editTarget.id, nama)) return;
   } else if(editTarget.type==='pelajaran'){
-    const p = pelById(editTarget.id); if(p){ p.nama=nama; const kat=($('#eKategori')&&$('#eKategori').value)||pelKategori(p); p.kategori=kat; p.tipe=kategoriTipe(kat); p.kelas=($('#eKelasPel')&&$('#eKelasPel').value)||''; p.ekskul=!!($('#eEkskul')&&$('#eEkskul').checked); }
+    const p = pelById(editTarget.id); if(p){ p.nama=nama; const kat=($('#eKategori')&&$('#eKategori').value)||pelKategori(p); p.kategori=kat; p.tipe=kategoriTipe(kat); p.kelas=($('#eKelasPel')&&$('#eKelasPel').value)||''; p.ekskul=!!($('#eEkskul')&&$('#eEkskul').checked); p.reguler=!!($('#eReguler')&&$('#eReguler').checked); }
   } else if(editTarget.type==='sesi'){
     const s = slotById(editTarget.id); if(s){ s.nama=nama; s.mulai=$('#eMulai').value; s.selesai=$('#eSelesai').value; }
   } else if(editTarget.type==='santri'){
@@ -3705,7 +3707,7 @@ function sheetNilaiForKelas(kelas){
   const pls = pelajaranForKelas(kelas);
   const rekap = santriRekap(kelas);
   const rankBySid = {}; rekap.forEach(r=>{ rankBySid[r.s.id]=r; });
-  const head = ['No','Nama Santri','Level BTQ', ...pls.map(p=>p.nama), 'Jumlah','Rata-rata','Peringkat'];
+  const head = ['No','Nama Santri','Level BTQ', ...pls.map(p=>p.reguler && pelTipe(p)==='angka' ? p.nama+' (R)' : p.nama), 'Jumlah','Rata-rata','Peringkat'];
   const aoa = [['RAPOR NGAJI \u2014 '+kelas], ['Diperbarui '+new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})], head];
   list.forEach((s,idx)=>{
     const vals = pls.map(p=>{ const v=getNilai(s.id,p.id); if(v==='') return ''; return pelTipe(p)==='huruf' ? String(v).toUpperCase() : +v; });
@@ -4279,7 +4281,8 @@ $('#addPelajaran').addEventListener('click', ()=>{
   const kat = ($('#inPelKategori') && $('#inPelKategori').value) || 'Kitab';
   const kls = ($('#inPelKelas') && $('#inPelKelas').value) || '';
   const eks = !!($('#inPelEkskul') && $('#inPelEkskul').checked);
-  state.pelajaran.push({id:uid(), nama:v, kategori:kat, tipe:kategoriTipe(kat), kelas:kls, ekskul:eks}); $('#inPelajaran').value=''; if($('#inPelEkskul')) $('#inPelEkskul').checked=false; save(); renderKelola(); if($('#page-nilai').classList.contains('active')) renderNilaiPage(); $('#inPelajaran').focus();
+  const reg = !!($('#inPelReguler') && $('#inPelReguler').checked);
+  state.pelajaran.push({id:uid(), nama:v, kategori:kat, tipe:kategoriTipe(kat), kelas:kls, ekskul:eks, reguler:reg}); $('#inPelajaran').value=''; if($('#inPelEkskul')) $('#inPelEkskul').checked=false; if($('#inPelReguler')) $('#inPelReguler').checked=false; save(); renderKelola(); if($('#page-nilai').classList.contains('active')) renderNilaiPage(); $('#inPelajaran').focus();
 });
 $('#inPelajaran').addEventListener('keydown', e=>{ if(e.key==='Enter') $('#addPelajaran').click(); });
 $('#searchUstadz').addEventListener('input', renderKelola);
