@@ -3752,15 +3752,15 @@ function buildNilaiTemplate(){
   for(const k of state.kelas){
     const pls = pelajaranForKelas(k);
     const rmap = {}; santriRekap(k).forEach(r=>rmap[r.s.id]=r);
-    const head = ['Nama Santri','Kelas Ngaji','Level BTQ', ...pls.map(p=>p.nama), 'Sakit','Izin','Alpa','Catatan Pengasuh'];
+    const head = ['Nama Santri','Kelas Ngaji','Level BTQ', ...pls.map(p=>p.nama), 'Sakit','Izin','Alpa','Prestasi','Catatan Pengasuh'];
     const aoa = [head];
     for(const s of santriInKelas(k)){
       const cat = (s.catatan!=null && s.catatan!=='') ? s.catatan : defaultCatatan(rmap[s.id]);
-      aoa.push([s.nama, s.ngaji||k, s.level||'', ...pls.map(p=>{ const v=getNilai(s.id,p.id); if(v==='') return ''; return pelTipe(p)==='huruf' ? String(v).toUpperCase() : +v; }), s.sakit||0, s.izin||0, s.alpa||0, cat]);
+      aoa.push([s.nama, s.ngaji||k, s.level||'', ...pls.map(p=>{ const v=getNilai(s.id,p.id); if(v==='') return ''; return pelTipe(p)==='huruf' ? String(v).toUpperCase() : +v; }), s.sakit||0, s.izin||0, s.alpa||0, s.prestasi||'', cat]);
     }
     const ncol = head.length, pelStart = 3, pelEnd = 3 + pls.length;
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{wch:24},{wch:12},{wch:14}, ...pls.map(()=>({wch:12})), {wch:6},{wch:6},{wch:6},{wch:42}];
+    ws['!cols'] = [{wch:24},{wch:12},{wch:14}, ...pls.map(()=>({wch:12})), {wch:6},{wch:6},{wch:6},{wch:34},{wch:42}];
     const thin={style:'thin',color:{rgb:argb('#D8D2C3')}}; const border={top:thin,bottom:thin,left:thin,right:thin};
     for(let c=0;c<ncol;c++){
       let bg='#334155', ink='#FFFFFF';
@@ -3771,7 +3771,7 @@ function buildNilaiTemplate(){
       for(let c=0;c<ncol;c++){
         let fill='#FFFFFF';
         if(c>=pelStart && c<pelEnd) fill = katColor(pelKategori(pls[c-pelStart])).tint;
-        const left = (c===0 || c===ncol-1);
+        const left = (c===0 || c===ncol-1 || c===ncol-2);
         setStyle(ws,r,c,{alignment:{horizontal:left?'left':'center',vertical:'center',wrapText:true},border,font:{sz:10,color:{rgb:argb('#1F2A24')}},fill:{patternType:'solid',fgColor:{rgb:argb(fill)}}});
       }
     }
@@ -3790,6 +3790,7 @@ function buildNilaiTemplate(){
     ['6. Level BTQ: mis. Iqra 3, Juz \u2019Amma, Al-Qur\u2019an.'],
     ['7. Sakit/Izin/Alpa diisi angka (jumlah hari). Catatan Pengasuh berisi catatan singkat (sudah ada default, boleh diubah).'],
     ['8. Kosongkan nilai bila belum dinilai. Saat diimpor, sel nilai kosong = nilai dihapus.'],
+    ['9. Prestasi: tulis satu prestasi per baris (tekan Alt+Enter di dalam sel untuk baris baru). Sel kosong = prestasi dihapus.'],
   ];
   XLSX.utils.book_append_sheet(wb, withCols(XLSX.utils.aoa_to_sheet(pet),[{wch:74}]), 'Petunjuk');
   return wb;
@@ -3894,6 +3895,7 @@ function importNilai(file){
         const izinCol = colIdx(head, ['izin']);
         const alpaCol = colIdx(head, ['alpa','tanpa ket','tanpa keterangan']);
         const catCol = colIdx(head, ['catatan pengasuh','catatan']);
+        const presCol = colIdx(head, ['prestasi']);
         const inKelas = santriInKelas(kelas);
         for(let i=1;i<js.length;i++){ const r=js[i];
           const nm=norm(r[namaCol]); if(!nm) continue;
@@ -3913,6 +3915,7 @@ function importNilai(file){
           if(izinCol>=0){ const n=parseInt(r[izinCol]||'0',10); if(!isNaN(n)) s.izin=Math.max(0,n); }
           if(alpaCol>=0){ const n=parseInt(r[alpaCol]||'0',10); if(!isNaN(n)) s.alpa=Math.max(0,n); }
           if(catCol>=0){ const c=String(r[catCol]||'').trim(); s.catatan = (c==='' || isDefaultCatatan(c)) ? '' : c; }
+          if(presCol>=0){ s.prestasi = String(r[presCol]==null?'':r[presCol]).replace(/\r\n?/g,'\n').split('\n').map(x=>x.trim()).filter(Boolean).join('\n'); }
         }
       }
       if(!sheetsRead) throw new Error('Tidak ada sheet bernama kelas Ngaji yang cocok.');
